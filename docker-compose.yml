@@ -1,0 +1,100 @@
+services:
+  # -------------------------------
+  # BACKEND FASTAPI (app.py)
+  # -------------------------------
+  app:
+    container_name: fastapi_app_kubernetes_v03
+    build: .
+    ports:
+      - "8001:8000"  # host 8001 -> container 8000 (evita conflito com outro 8000)
+    environment:
+
+      # ==== POSTGRES LOCAL ====
+      DB_USER: "admin_periodicos"
+      DB_PASSWORD: "periodicos123"
+      DB_HOST: "postgres"
+      DB_PORT: "5432"
+      DB_NAME: "periodicos"
+
+      # ==== AWS – DynamoDB ====
+      AWS_REGION: "us-east-1"
+      DDB_TABLE: "Logs"
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}"
+
+      # ==== MINIO (substituto do S3) ====
+      S3_ENDPOINT: "http://minio:9000"
+      S3_ACCESS_KEY: "minioadmin"
+      S3_SECRET_KEY: "minioadmin"
+      S3_BUCKET: "bucket-periodicos"
+
+    depends_on:
+      - postgres
+      - minio
+    networks:
+      - app-network
+
+  # -------------------------------
+  # POSTGRES LOCAL
+  # -------------------------------
+  postgres:
+    image: postgres:14
+    container_name: postgres_kubernetes_v03
+    restart: always
+    environment:
+      POSTGRES_USER: admin_periodicos
+      POSTGRES_PASSWORD: periodicos123
+      POSTGRES_DB: periodicos
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - app-network
+
+  # -------------------------------
+  # MINIO
+  # -------------------------------
+  minio:
+    image: minio/minio
+    container_name: minio_kubernetes_v03
+    ports:
+      - "9200:9000"  # host 9100 -> container 9000 (API)
+      - "9201:9001"  # host 9101 -> container 9001 (console)
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - app-network
+
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq_v3
+    ports:
+      - "5675:5672"
+      - "15675:15672"
+    networks:
+      - app-network
+
+  worker:
+    build: .
+    container_name: worker_v3
+    command: python -u worker.py
+    depends_on:
+      - rabbitmq
+    networks:
+      - app-network
+
+
+# -------------------------------
+# NETWORKS & VOLUMES
+# -------------------------------
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  minio_data:
+  postgres_data:

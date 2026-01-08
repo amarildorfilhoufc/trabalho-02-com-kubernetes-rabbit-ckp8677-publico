@@ -1,0 +1,28 @@
+wsl --shutdown
+
+
+---
+
+
+docker compose build
+docker compose up -d
+
+
+---
+
+wsl -l -v
+
+---
+
+
+---
+
+docker compose down
+
+kubectl get pods -n trabalho02
+
+kubectl get svc -n trabalho02
+
+
+
+
